@@ -33,9 +33,9 @@ import {
   isValidInitialGoldId,
 } from '../utils/cosmetics';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DATA_DIR = path.resolve(__dirname, '..', '..', 'data');
+const currentFile = fileURLToPath(import.meta.url);
+const currentDir = path.dirname(currentFile);
+const DATA_DIR = process.env.MYL_DATA_DIR || path.resolve(currentDir, '..', '..', 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 const SOLO_TICKETS_FILE = path.join(DATA_DIR, 'solo-tickets.json');
@@ -143,6 +143,8 @@ function writeJsonAtomic(filePath: string, data: unknown) {
     } catch {}
     fs.writeFileSync(filePath, serialized, 'utf8');
   }
+  // En Netlify, copia cada cambio a almacenamiento permanente
+  (globalThis as any).__mylPersist?.(path.basename(filePath), serialized);
 }
 
 function loadRecordMap<T extends { createdAt: number }>(

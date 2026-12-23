@@ -18,8 +18,8 @@ function getUserStore(): Promise<UserStoreModule> {
   return userStoreModulePromise;
 }
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const currentFile = fileURLToPath(import.meta.url);
+const currentDir = path.dirname(currentFile);
 
 const app = express();
 app.set('trust proxy', 1);
@@ -105,7 +105,7 @@ function isCookieCsrfSafe(req: express.Request): boolean {
   return false;
 }
 
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.MYL_DATA_DIR || path.join(currentDir, 'data');
 const IMAGES_FILE = path.join(DATA_DIR, 'vault-images.json');
 const CARDS_FILE = path.join(DATA_DIR, 'custom-cards.json');
 
@@ -132,6 +132,7 @@ function saveStoredImages(images: Record<string, string>) {
   try {
     ensureDataDir();
     fs.writeFileSync(IMAGES_FILE, JSON.stringify(images), 'utf8');
+    (globalThis as any).__mylPersist?.(path.basename(IMAGES_FILE), JSON.stringify(images));
   } catch (e) {
     console.warn('Error writing stored images:', e);
   }
@@ -154,6 +155,7 @@ function saveStoredCards(cards: any[]) {
   try {
     ensureDataDir();
     fs.writeFileSync(CARDS_FILE, JSON.stringify(cards), 'utf8');
+    (globalThis as any).__mylPersist?.(path.basename(CARDS_FILE), JSON.stringify(cards));
   } catch (e) {
     console.warn('Error writing stored cards:', e);
   }
@@ -664,9 +666,9 @@ function startServer() {
   let resolvedVite: any = null;
 
   if (process.env.NODE_ENV === 'production') {
-    app.use(express.static(path.join(__dirname, 'dist')));
+    app.use(express.static(path.join(currentDir, 'dist')));
     app.get('*', (req, res) => {
-      res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+      res.sendFile(path.join(currentDir, 'dist', 'index.html'));
     });
   } else {
     // Ensure Vite respects DISABLE_HMR=true in vite.config.ts so port 24678 is never bound
@@ -674,7 +676,8 @@ function startServer() {
       process.env.DISABLE_HMR = 'true';
     }
 
-    const viteReady = import('vite')
+    const vitePackage = 'vite'; // nombre en variable: Netlify no lo empaqueta
+    const viteReady = import(vitePackage)
       .then(({ createServer: createViteServer }) =>
         createViteServer({
           server: {
